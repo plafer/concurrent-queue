@@ -64,17 +64,24 @@ macro_rules! bench_all(
     ($name:ident, $f:ident) => {
         fn $name(c: &mut Criterion) {
             fn helper<T: Default + Debug + Send>(c: &mut Criterion) {
-                let name = format!("unbounded_{}_{}", stringify!($f), type_name::<T>());
+                let name = format!("{}_unbounded_{}", stringify!($f), type_name::<T>());
 
                 c.bench_function(&name, |b| b.iter(|| {
                     let q = ConcurrentQueue::unbounded();
                     $f::<T>(black_box(&q), black_box(&q));
                 }));
 
-                let name = format!("bounded_{}_{}", stringify!($f), type_name::<T>());
+                let name = format!("{}_bounded_{}", stringify!($f), type_name::<T>());
 
                 c.bench_function(&name, |b| b.iter(|| {
                     let q = ConcurrentQueue::bounded(THREADS * COUNT);
+                    $f::<T>(black_box(&q), black_box(&q));
+                }));
+
+                let name = format!("{}_bounded2_{}", stringify!($f), type_name::<T>());
+
+                c.bench_function(&name, |b| b.iter(|| {
+                    let q = ConcurrentQueue::bounded2(THREADS * COUNT);
                     $f::<T>(black_box(&q), black_box(&q));
                 }));
             }

@@ -65,11 +65,13 @@ use sync::atomic::{self, Ordering};
 use std::error;
 
 use crate::bounded::Bounded;
+use crate::bounded2::Bounded2;
 use crate::single::Single;
 use crate::sync::busy_wait;
 use crate::unbounded::Unbounded;
 
 mod bounded;
+mod bounded2;
 mod single;
 mod unbounded;
 
@@ -123,6 +125,7 @@ enum Inner<T> {
     Single(Single<T>),
     Bounded(Bounded<T>),
     Unbounded(Unbounded<T>),
+    Bounded2(Bounded2<T>),
 }
 
 impl<T> ConcurrentQueue<T> {
@@ -147,6 +150,25 @@ impl<T> ConcurrentQueue<T> {
         } else {
             ConcurrentQueue(Inner::Bounded(Bounded::new(cap)))
         }
+    }
+
+    /// Creates a new bounded queue.
+    ///
+    /// The queue allocates enough space for `cap` items.
+    ///
+    /// # Panics
+    ///
+    /// If the capacity is zero, this constructor will panic.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use concurrent_queue::ConcurrentQueue;
+    ///
+    /// let q = ConcurrentQueue::<i32>::bounded2(100);
+    /// ```
+    pub fn bounded2(cap: usize) -> Self {
+        ConcurrentQueue(Inner::Bounded2(Bounded2::new(cap)))
     }
 
     const_fn!(
@@ -199,6 +221,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.push(value),
             Inner::Bounded(q) => q.push(value),
             Inner::Unbounded(q) => q.push(value),
+            Inner::Bounded2(q) => q.push(value),
         }
     }
 
@@ -247,6 +270,7 @@ impl<T> ConcurrentQueue<T> {
                 Err(PushError::Closed(value)) => Err(ForcePushError(value)),
                 Err(PushError::Full(_)) => unreachable!(),
             },
+            Inner::Bounded2(_q) => unimplemented!("can't force push a mutexed queue"),
         }
     }
 
@@ -280,6 +304,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.pop(),
             Inner::Bounded(q) => q.pop(),
             Inner::Unbounded(q) => q.pop(),
+            Inner::Bounded2(q) => q.pop(),
         }
     }
 
@@ -330,6 +355,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.is_empty(),
             Inner::Bounded(q) => q.is_empty(),
             Inner::Unbounded(q) => q.is_empty(),
+            Inner::Bounded2(q) => q.is_empty(),
         }
     }
 
@@ -353,6 +379,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.is_full(),
             Inner::Bounded(q) => q.is_full(),
             Inner::Unbounded(q) => q.is_full(),
+            Inner::Bounded2(q) => q.is_full(),
         }
     }
 
@@ -377,6 +404,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.len(),
             Inner::Bounded(q) => q.len(),
             Inner::Unbounded(q) => q.len(),
+            Inner::Bounded2(q) => q.len(),
         }
     }
 
@@ -400,6 +428,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(_) => Some(1),
             Inner::Bounded(q) => Some(q.capacity()),
             Inner::Unbounded(_) => None,
+            Inner::Bounded2(q) => q.capacity(),
         }
     }
 
@@ -435,6 +464,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.close(),
             Inner::Bounded(q) => q.close(),
             Inner::Unbounded(q) => q.close(),
+            Inner::Bounded2(q) => q.close(),
         }
     }
 
@@ -456,6 +486,7 @@ impl<T> ConcurrentQueue<T> {
             Inner::Single(q) => q.is_closed(),
             Inner::Bounded(q) => q.is_closed(),
             Inner::Unbounded(q) => q.is_closed(),
+            Inner::Bounded2(q) => q.is_closed(),
         }
     }
 }
